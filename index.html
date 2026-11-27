@@ -199,6 +199,16 @@
       border:1px solid var(--green);
     }
 
+    .export-group {
+      margin-top:16px;
+      padding-top:14px;
+      border-top:1px dashed var(--line);
+    }
+
+    .export-group label {
+      margin-top:0;
+    }
+
     .action-row {
       display:grid;
       grid-template-columns:1fr 1fr;
@@ -541,25 +551,47 @@
       </button>
 
 
-      <!-- ACTION -->
+      <!-- EXPORT & ACTION -->
 
-      <div class="action-row">
+      <div class="export-group">
 
-        <button
-          id="clear-button"
-          class="secondary"
+        <label
+          for="export-name-input"
+        >
+          Nama File Export (Opsional)
+        </label>
+
+        <input
+          id="export-name-input"
+          type="text"
+          placeholder="Contoh: Hasil_RET_Cibinong"
+          autocomplete="off"
           disabled
         >
-          Bersihkan
-        </button>
 
-        <button
-          id="export-button"
-          class="secondary"
-          disabled
-        >
-          Export XLSX
-        </button>
+        <p class="hint">
+          Ubah nama file sebelum export (ekstensi .xlsx otomatis ditambahkan).
+        </p>
+
+        <div class="action-row">
+
+          <button
+            id="clear-button"
+            class="secondary"
+            disabled
+          >
+            Bersihkan
+          </button>
+
+          <button
+            id="export-button"
+            class="secondary"
+            disabled
+          >
+            Export XLSX
+          </button>
+
+        </div>
 
       </div>
 
@@ -683,6 +715,9 @@
 
   const searchButton =
     document.querySelector("#search-button");
+
+  const exportNameInput =
+    document.querySelector("#export-name-input");
 
   const clearButton =
     document.querySelector("#clear-button");
@@ -1098,13 +1133,6 @@
       }
 
 
-      /*
-        Jika sheet termasuk knownSheets
-        dan tidak ada RETSUBNIT,
-        otomatis pilih sheet pertama.
-      */
-
-
       const text =
         document.createElement("span");
 
@@ -1192,6 +1220,40 @@
 
     clearAllSheets.disabled =
       !enabled;
+
+  }
+
+
+  /* =========================================================
+     DEFAULT EXPORT FILENAME (RINGKAS)
+  ========================================================= */
+
+  function buildDefaultExportName() {
+
+    const rawSites =
+      siteInput.value
+        .split(",")
+        .map(s =>
+          s.trim().replace(/^#|#$/g, "")
+        )
+        .filter(Boolean);
+
+
+    if (!rawSites.length) {
+      return "Huawei_Dump_Export";
+    }
+
+
+    const firstSite =
+      rawSites[0].replace(
+        /[<>:"\/\\|?*]/g,
+        "_"
+      );
+
+
+    return rawSites.length === 1
+      ? `Huawei_Dump_${firstSite}`
+      : `Huawei_Dump_${firstSite}_+${rawSites.length - 1}_sites`;
 
   }
 
@@ -1324,6 +1386,9 @@
 
 
     exportButton.disabled =
+      true;
+
+    exportNameInput.disabled =
       true;
 
 
@@ -1483,13 +1548,26 @@
       `${totalRows} baris`;
 
 
+    const hasResults =
+      totalRows > 0;
+
+
     exportButton.disabled =
-      totalRows === 0;
+      !hasResults;
+
+    exportNameInput.disabled =
+      !hasResults;
 
 
-    if (
-      totalRows === 0
-    ) {
+    if (hasResults) {
+
+      exportNameInput.value =
+        buildDefaultExportName();
+
+    } else {
+
+      exportNameInput.value =
+        "";
 
       tableWrap.innerHTML =
         '<div class="empty">Tidak ada data ditemukan.</div>';
@@ -1519,6 +1597,12 @@
 
     exportButton.disabled =
       true;
+
+    exportNameInput.disabled =
+      true;
+
+    exportNameInput.value =
+      "";
 
   }
 
@@ -1689,27 +1773,35 @@
 
 
     /*
-      Nama file berdasarkan Site ID
+      Nama file custom / default ringkas
     */
 
-    const safeSite =
-      siteInput.value
+    const rawCustomName =
+      exportNameInput.value.trim()
+      ||
+      buildDefaultExportName();
 
-        .trim()
+
+    const cleanBaseName =
+      rawCustomName
+
+        .replace(
+          /\.xlsx$/i,
+          ""
+        )
 
         .replace(
           /[<>:"\/\\|?*]/g,
           "_"
         )
 
-        .replace(
-          /,\s*/g,
-          "_"
-        );
+        .trim()
+
+      || "Huawei_Dump_Export";
 
 
     const outputFileName =
-      `Huawei_Dump_${safeSite || "tanpa_site_id"}.xlsx`;
+      `${cleanBaseName}.xlsx`;
 
 
     /*
@@ -1723,7 +1815,7 @@
 
 
     status.textContent =
-      `${resultSheets.length} sheet berhasil diexport.`;
+      `${resultSheets.length} sheet berhasil diexport sebagai "${outputFileName}".`;
 
   }
 
@@ -1835,6 +1927,27 @@
       ) {
 
         search();
+
+      }
+
+    }
+  );
+
+
+  /* =========================================================
+     ENTER EXPORT NAME
+  ========================================================= */
+
+  exportNameInput.addEventListener(
+    "keydown",
+    event => {
+
+      if (
+        event.key === "Enter" &&
+        !exportButton.disabled
+      ) {
+
+        exportResults();
 
       }
 
